@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>El Universo de Eric</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital@0;1&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+
+:root {
+  --bg: #04030d;
+  --nebula1: #0d0a2e;
+  --nebula2: #0a1a2e;
+  --star-white: rgba(255,255,255,0.9);
+  --accent: #7b6cff;
+  --accent2: #ff6cb0;
+  --accent3: #6cf0ff;
+  --gold: #ffd97a;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  font-family: 'Playfair Display', serif;
+  cursor: none;
+}
+
+/* Custom cursor */
+#cursor {
+  position: fixed;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.8);
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%,-50%);
+  mix-blend-mode: screen;
+  transition: transform 0.1s;
+}
+#cursor-ring {
+  position: fixed;
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.25);
+  pointer-events: none;
+  z-index: 9998;
+  transform: translate(-50%,-50%);
+  transition: transform 0.15s, width 0.2s, height 0.2s, border-color 0.2s;
+}
+
+/* Canvas */
+#galaxy {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+/* Nebula backgrounds */
+.nebula {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+  z-index: 1;
+  animation: nebula-drift 20s ease-in-out infinite alternate;
+}
+.n1 { width: 600px; height: 400px; background: radial-gradient(ellipse, rgba(80,40,180,0.18) 0%, transparent 70%); top: -100px; left: -100px; }
+.n2 { width: 500px; height: 500px; background: radial-gradient(ellipse, rgba(180,40,120,0.12) 0%, transparent 70%); bottom: -100px; right: -50px; animation-delay: -7s; }
+.n3 { width: 400px; height: 300px; background: radial-gradient(ellipse, rgba(30,100,200,0.12) 0%, transparent 70%); top: 40%; left: 30%; animation-delay: -13s; }
+@keyframes nebula-drift {
+  from { transform: translate(0,0) scale(1); }
+  to   { transform: translate(30px, 20px) scale(1.05); }
+}
+
+/* Shooting star */
+.shooting {
+  position: fixed;
+  width: 2px;
+  height: 80px;
+  background: linear-gradient(to bottom, transparent, white);
+  pointer-events: none;
+  z-index: 2;
+  border-radius: 2px;
+  animation: shoot 1s ease-out forwards;
+  transform-origin: top center;
+}
+@keyframes shoot {
+  0%   { opacity: 1; transform: rotate(var(--angle)) translateY(0); }
+  100% { opacity: 0; transform: rotate(var(--angle)) translateY(300px); }
+}
+
+/* Stars (memory nodes) */
+.memory-star {
+  position: fixed;
+  border-radius: 50%;
+  cursor: none;
+  z-index: 10;
+  transform: translate(-50%, -50%);
+  transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  animation: star-pulse var(--pd) ease-in-out infinite alternate;
+}
+.memory-star::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--sc) 0%, transparent 70%);
+  opacity: 0.4;
+  animation: glow-pulse var(--pd) ease-in-out infinite alternate;
+}
+.memory-star::after {
+  content: '✦';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  font-size: 10px;
+  color: white;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.memory-star:hover { transform: translate(-50%,-50%) scale(2.5); }
+.memory-star:hover::after { opacity: 0.8; }
+.memory-star:hover::before { opacity: 0.8; }
+
+@keyframes star-pulse {
+  from { box-shadow: 0 0 6px 2px var(--sc); opacity: 0.7; }
+  to   { box-shadow: 0 0 14px 5px var(--sc); opacity: 1; }
+}
+@keyframes glow-pulse {
+  from { transform: scale(1); opacity: 0.3; }
+  to   { transform: scale(1.3); opacity: 0.6; }
+}
+
+/* Constellation lines */
+#constellation-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* Modal */
+#modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+}
+#modal-bg.open {
+  opacity: 1;
+  pointer-events: all;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#modal {
+  background: rgba(10,8,30,0.92);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 4px;
+  padding: 2.5rem 2.5rem 2rem;
+  max-width: 420px;
+  width: 90%;
+  position: relative;
+  transform: scale(0.85) translateY(20px);
+  transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  text-align: center;
+}
+#modal-bg.open #modal { transform: scale(1) translateY(0); }
+
+.modal-star-icon {
+  font-size: 2rem;
+  margin-bottom: 1rem;
+  display: block;
+  animation: spin-slow 8s linear infinite;
+}
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+
+.modal-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.4em;
+  color: var(--accent3);
+  text-transform: uppercase;
+  margin-bottom: 1.2rem;
+  opacity: 0.7;
+}
+
+.modal-text {
+  font-size: clamp(1rem, 3vw, 1.3rem);
+  color: rgba(255,255,255,0.9);
+  font-style: italic;
+  line-height: 1.9;
+  font-weight: 400;
+}
+
+.modal-close {
+  margin-top: 2rem;
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.15);
+  color: rgba(255,255,255,0.4);
+  font-family: 'Space Mono', monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.3em;
+  padding: 0.6rem 1.5rem;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.2s;
+}
+.modal-close:hover { border-color: rgba(255,255,255,0.4); color: rgba(255,255,255,0.8); }
+
+/* Intro overlay */
+#intro {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  transition: opacity 1.5s ease;
+  text-align: center;
+  padding: 2rem;
+}
+#intro.fade { opacity: 0; pointer-events: none; }
+
+.intro-title {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(2rem, 8vw, 5rem);
+  font-weight: 700;
+  color: white;
+  line-height: 1.1;
+  margin-bottom: 1rem;
+  opacity: 0;
+  animation: fadeUp 1.2s ease 0.5s forwards;
+}
+.intro-title span {
+  background: linear-gradient(135deg, var(--accent), var(--accent2), var(--accent3));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.intro-sub {
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(0.6rem, 2vw, 0.75rem);
+  color: rgba(255,255,255,0.35);
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  margin-bottom: 3rem;
+  opacity: 0;
+  animation: fadeUp 1s ease 1s forwards;
+}
+
+.intro-count {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.65rem;
+  color: rgba(255,255,255,0.25);
+  letter-spacing: 0.3em;
+  margin-bottom: 2.5rem;
+  opacity: 0;
+  animation: fadeUp 1s ease 1.3s forwards;
+}
+
+.intro-btn {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.2);
+  color: rgba(255,255,255,0.7);
+  font-family: 'Space Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  padding: 1rem 2.5rem;
+  cursor: pointer;
+  transition: all 0.3s;
+  opacity: 0;
+  animation: fadeUp 1s ease 1.6s forwards;
+  position: relative;
+}
+.intro-btn::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  opacity: 0;
+  transition: opacity 0.3s;
+  z-index: -1;
+}
+.intro-btn:hover { border-color: transparent; color: white; }
+.intro-btn:hover::before { opacity: 1; }
+
+/* HUD */
+#hud {
+  position: fixed;
+  top: 1.5rem; left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.55rem;
+  color: rgba(255,255,255,0.2);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+#hud.show { opacity: 1; }
+
+/* Tooltip on hover */
+#tooltip {
+  position: fixed;
+  pointer-events: none;
+  z-index: 50;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.55rem;
+  color: rgba(255,255,255,0.5);
+  letter-spacing: 0.15em;
+  background: rgba(10,8,30,0.8);
+  border: 1px solid rgba(255,255,255,0.08);
+  padding: 0.4rem 0.8rem;
+  border-radius: 2px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+  transform: translate(16px, -50%);
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- INTRO -->
+<div id="intro">
+  <p class="intro-sub">un universo creado para</p>
+  <h1 class="intro-title">Eric<span>.</span></h1>
+  <p class="intro-count">12 recuerdos flotando entre las estrellas</p>
+  <button class="intro-btn" onclick="enterGalaxy()">explorar el universo ✦</button>
+</div>
+
+<!-- GALAXY -->
+<canvas id="galaxy"></canvas>
+<div class="nebula n1"></div>
+<div class="nebula n2"></div>
+<div class="nebula n3"></div>
+<canvas id="constellation-canvas"></canvas>
+
+<div id="hud">universo de eric &nbsp;·&nbsp; tocá las estrellas</div>
+<div id="tooltip"></div>
+
+<!-- MODAL -->
+<div id="modal-bg" onclick="closeModal(event)">
+  <div id="modal">
+    <span class="modal-star-icon" id="modal-icon">✦</span>
+    <p class="modal-label" id="modal-label">recuerdo #1</p>
+    <p class="modal-text" id="modal-text"></p>
+    <button class="modal-close" onclick="closeModal()">cerrar ✕</button>
+  </div>
+</div>
+
+<script>
+const memories = [
+  { label: "sobre tu presencia", text: "Hay personas que entran a un lugar y lo llenan sin decir una palabra. Vos sos esa persona.", color: "#7b6cff", icon: "✦" },
+  { label: "sobre reírse", text: "Me acuerdo de esa vez que nos reímos hasta que nos dolió el estómago. No recuerdo de qué. Pero me acuerdo de que fue con vos.", color: "#ff6cb0", icon: "◈" },
+  { label: "sobre el tiempo", text: "El tiempo pasa distinto cuando estás. A veces más rápido de lo que queremos.", color: "#6cf0ff", icon: "⊹" },
+  { label: "sobre tu forma de ser", text: "Tenés esa cosa rara de hacer que la gente se sienta cómoda. No sé cómo lo hacés. Ojalá te dure siempre.", color: "#ffd97a", icon: "✧" },
+  { label: "sobre los momentos", text: "Los mejores momentos no se planean. Simplemente pasan, y generalmente vos estás ahí.", color: "#ff9f6c", icon: "◇" },
+  { label: "sobre lo que no se dice", text: "Hay cosas que no hacen falta decirlas. Se sienten. Y con vos se sienten bastante seguido.", color: "#c06cff", icon: "✦" },
+  { label: "sobre quedarse", text: "En un mundo donde todo el mundo tiene prisa, vos de vez en cuando te quedás. Y eso vale mucho más de lo que pensás.", color: "#6cffb0", icon: "⊹" },
+  { label: "sobre tu energía", text: "Tu energía es de esas que se pegan. Cuando estás bien, algo en el ambiente cambia. Para bien.", color: "#ff6c6c", icon: "◈" },
+  { label: "sobre los planes fallidos", text: "Hasta los planes que salen mal contigo terminan siendo una buena historia.", color: "#6cb0ff", icon: "✧" },
+  { label: "sobre existir", text: "El mundo es un lugar un poco más interesante porque vos estás en él. No es exageración. Es la verdad.", color: "#ffb06c", icon: "◇" },
+  { label: "sobre el futuro", text: "No sé qué viene después. Pero espero que vos sigas siendo parte de lo que viene.", color: "#b06cff", icon: "✦" },
+  { label: "sobre este momento", text: "Que hayas llegado hasta acá, a esta estrella, en este universo, dice algo. Gracias por estar.", color: "#6cffee", icon: "⊹" },
+];
+
+const cursor = document.getElementById('cursor');
+const cursorRing = document.getElementById('cursor-ring');
+const tooltip = document.getElementById('tooltip');
+let mx = window.innerWidth/2, my = window.innerHeight/2;
+let rx = mx, ry = my;
+
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  cursor.style.left = mx+'px';
+  cursor.style.top = my+'px';
+  tooltip.style.left = mx+'px';
+  tooltip.style.top = my+'px';
+});
+
+// Smooth cursor ring
+function animCursor() {
+  rx += (mx - rx) * 0.12;
+  ry += (my - ry) * 0.12;
+  cursorRing.style.left = rx+'px';
+  cursorRing.style.top = ry+'px';
+  requestAnimationFrame(animCursor);
+}
+animCursor();
+
+// Background star field
+const canvas = document.getElementById('galaxy');
+const ctx = canvas.getContext('2d');
+let W, H, bgStars = [];
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  initBgStars();
+}
+
+function initBgStars() {
+  bgStars = [];
+  for (let i = 0; i < 300; i++) {
+    bgStars.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.2,
+      a: Math.random(),
+      speed: 0.002 + Math.random() * 0.005,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+}
+
+function drawBgStars(t) {
+  ctx.clearRect(0,0,W,H);
+  for (const s of bgStars) {
+    const alpha = s.a * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+    ctx.fill();
+  }
+}
+
+// Constellation canvas
+const ccanvas = document.getElementById('constellation-canvas');
+const cctx = ccanvas.getContext('2d');
+
+function resizeC() {
+  ccanvas.width = window.innerWidth;
+  ccanvas.height = window.innerHeight;
+}
+
+// Memory star positions
+let starEls = [];
+let positions = [];
+
+function placeStars() {
+  // Remove old
+  starEls.forEach(el => el.remove());
+  starEls = [];
+  positions = [];
+
+  const margin = 120;
+  const zones = [
+    [0.1,0.1,0.5,0.5],[0.5,0.1,0.9,0.45],[0.15,0.5,0.45,0.9],
+    [0.55,0.5,0.85,0.9],[0.3,0.3,0.7,0.7],[0.05,0.3,0.3,0.7],
+    [0.7,0.2,0.95,0.6],[0.2,0.7,0.5,0.95],[0.5,0.65,0.8,0.95],
+    [0.0,0.0,0.3,0.3],[0.7,0.7,1.0,1.0],[0.4,0.05,0.7,0.35],
+  ];
+
+  memories.forEach((mem, i) => {
+    const z = zones[i % zones.length];
+    const px = z[0]*W + Math.random()*(z[2]-z[0])*W;
+    const py = z[1]*H + Math.random()*(z[3]-z[1])*H;
+    const cx = Math.max(margin, Math.min(W-margin, px));
+    const cy = Math.max(margin, Math.min(H-margin, py));
+
+    const size = 10 + Math.random() * 14;
+    const el = document.createElement('div');
+    el.className = 'memory-star';
+    el.style.cssText = `
+      left:${cx}px; top:${cy}px;
+      width:${size}px; height:${size}px;
+      background:${mem.color};
+      --sc:${mem.color};
+      --pd:${2+Math.random()*3}s;
+      box-shadow: 0 0 ${size}px 3px ${mem.color}55;
+    `;
+    el.dataset.index = i;
+
+    el.addEventListener('mouseenter', () => {
+      tooltip.textContent = mem.label;
+      tooltip.style.opacity = '1';
+      cursorRing.style.width = '60px';
+      cursorRing.style.height = '60px';
+      cursorRing.style.borderColor = mem.color+'88';
+    });
+    el.addEventListener('mouseleave', () => {
+      tooltip.style.opacity = '0';
+      cursorRing.style.width = '36px';
+      cursorRing.style.height = '36px';
+      cursorRing.style.borderColor = 'rgba(255,255,255,0.25)';
+    });
+    el.addEventListener('click', () => openModal(i));
+
+    document.body.appendChild(el);
+    starEls.push(el);
+    positions.push({ x: cx, y: cy, color: mem.color });
+  });
+
+  drawConstellations();
+}
+
+function drawConstellations() {
+  cctx.clearRect(0, 0, ccanvas.width, ccanvas.height);
+  // Connect nearby stars with faint lines
+  for (let i = 0; i < positions.length; i++) {
+    for (let j = i+1; j < positions.length; j++) {
+      const dx = positions[i].x - positions[j].x;
+      const dy = positions[i].y - positions[j].y;
+      const dist = Math.sqrt(dx*dx+dy*dy);
+      if (dist < 260) {
+        const alpha = (1 - dist/260) * 0.12;
+        cctx.beginPath();
+        cctx.moveTo(positions[i].x, positions[i].y);
+        cctx.lineTo(positions[j].x, positions[j].y);
+        cctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+        cctx.lineWidth = 0.5;
+        cctx.stroke();
+      }
+    }
+  }
+}
+
+// Shooting stars
+function shootingStar() {
+  const el = document.createElement('div');
+  el.className = 'shooting';
+  el.style.cssText = `
+    left: ${Math.random()*W}px;
+    top: ${Math.random()*H*0.5}px;
+    --angle: ${100 + Math.random()*40}deg;
+  `;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+setInterval(() => { if (Math.random() < 0.4) shootingStar(); }, 4000);
+
+// Modal
+function openModal(i) {
+  const mem = memories[i];
+  document.getElementById('modal-icon').textContent = mem.icon;
+  document.getElementById('modal-icon').style.color = mem.color;
+  document.getElementById('modal-label').style.color = mem.color;
+  document.getElementById('modal-label').textContent = mem.label;
+  document.getElementById('modal-text').textContent = mem.text;
+  document.getElementById('modal').style.borderColor = mem.color+'33';
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modal-bg') || e.target.classList.contains('modal-close')) {
+    document.getElementById('modal-bg').classList.remove('open');
+  }
+}
+
+// Enter galaxy
+function enterGalaxy() {
+  const intro = document.getElementById('intro');
+  intro.classList.add('fade');
+  setTimeout(() => {
+    intro.style.display = 'none';
+    document.getElementById('hud').classList.add('show');
+    placeStars();
+  }, 1500);
+}
+
+// Animation loop
+let t = 0;
+function loop(ts) {
+  t = ts * 0.001;
+  drawBgStars(t);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+window.addEventListener('resize', () => {
+  resize();
+  resizeC();
+  if (document.getElementById('intro').style.display === 'none') placeStars();
+});
+
+resize();
+resizeC();
+</script>
+</body>
+</html>
